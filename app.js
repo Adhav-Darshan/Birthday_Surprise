@@ -30,6 +30,7 @@ const CONFIG = {
     // Local audio file (falls back to built-in Web Audio theme if file fails to load)
     src: 'assets/background-music.mp3',
     volume: 0.7,
+    startOffsetSeconds: 18,
     crossfadeSeconds: 2.2,
     autoplay: true
   },
@@ -311,6 +312,7 @@ class AudioManager {
     this.externalAudio = document.getElementById('bgAudio');
     this.decks = [];
     this.activeDeckIndex = 0;
+    this.hasStartedAudio = false;
     this.monitorTimer = null;
     this.crossfadeTimer = null;
     this.isCrossfading = false;
@@ -334,18 +336,39 @@ class AudioManager {
     this.decks = [deck1, deck2];
     this.decks.forEach((deck, idx) => {
       deck.loop = false;
+      deck.addEventListener('loadedmetadata', () => {
+        if (idx === this.activeDeckIndex && this.hasStartedAudio) return;
+        this.applyStartOffset(deck);
+      });
       deck.addEventListener('ended', () => {
         if (!this.isPlaying || this.isMuted || this.isCrossfading) return;
         if (idx !== this.activeDeckIndex) return;
         const nextIdx = 1 - idx;
         const nextDeck = this.decks[nextIdx];
         if (!nextDeck) return;
-        nextDeck.currentTime = 0;
+        this.applyStartOffset(nextDeck);
         nextDeck.volume = CONFIG.music.volume ?? 0.7;
         this.activeDeckIndex = nextIdx;
         nextDeck.play().catch(() => { });
       });
     });
+  }
+
+  applyStartOffset(deck) {
+    if (!deck) return;
+    const offset = Math.max(0, CONFIG.music.startOffsetSeconds ?? 0);
+    const setTime = () => {
+      try {
+        const dur = deck.duration;
+        const target = (Number.isFinite(dur) && dur > offset + 1) ? offset : 0;
+        deck.currentTime = target;
+      } catch (e) { }
+    };
+    if (deck.readyState >= 1) {
+      setTime();
+    } else {
+      deck.addEventListener('loadedmetadata', setTime, { once: true });
+    }
   }
 
   initContext() {
@@ -406,6 +429,9 @@ class AudioManager {
       });
 
       const targetVol = CONFIG.music.volume ?? 0.7;
+      if (!this.hasStartedAudio) {
+        this.applyStartOffset(activeDeck);
+      }
       activeDeck.volume = targetVol;
       activeDeck.play()
         .then(() => {
@@ -413,6 +439,7 @@ class AudioManager {
             activeDeck.pause();
             return;
           }
+          this.hasStartedAudio = true;
           this.isPlaying = true;
           this.updateUI(true);
           this.startCrossfadeMonitor();
@@ -457,7 +484,7 @@ class AudioManager {
     if (CONFIG.music.src && inDeck.getAttribute('src') !== CONFIG.music.src) {
       inDeck.src = CONFIG.music.src;
     }
-    inDeck.currentTime = 0;
+    this.applyStartOffset(inDeck);
     inDeck.volume = 0;
     inDeck.play().catch(() => { });
 
@@ -482,7 +509,7 @@ class AudioManager {
         clearInterval(this.crossfadeTimer);
         this.crossfadeTimer = null;
         outDeck.pause();
-        outDeck.currentTime = 0;
+        this.applyStartOffset(outDeck);
         outDeck.volume = 0;
         inDeck.volume = targetVol;
         this.activeDeckIndex = inIndex;
