@@ -27,7 +27,6 @@ const CONFIG = {
 
   // Background music settings
   music: {
-    // Local audio file (falls back to built-in Web Audio theme if file fails to load)
     src: 'assets/background-music.mp3',
     volume: 0.7,
     startOffsetSeconds: 18,
@@ -300,15 +299,13 @@ const DEFAULT_ILLUSTRATIONS = {
 };
 
 // ==============================================================================
-// 3. SOUND SYNTHESIZER & "JANAM JANAM" INSTRUMENTAL FILMY VERSION PLAYER
+// 3. BACKGROUND AUDIO PLAYER & UI SOUND EFFECTS
 // ==============================================================================
 class AudioManager {
   constructor() {
     this.ctx = null;
     this.isPlaying = false;
     this.isMuted = false;
-    this.timerId = null;
-    this.musicBus = null;
     this.externalAudio = document.getElementById('bgAudio');
     this.decks = [];
     this.activeDeckIndex = 0;
@@ -445,12 +442,9 @@ class AudioManager {
           this.startCrossfadeMonitor();
         })
         .catch(() => {
-          if (!this.isMuted) {
-            this.startJanamJanamTheme();
-          }
+          this.isPlaying = false;
+          this.updateUI(false);
         });
-    } else {
-      this.startJanamJanamTheme();
     }
   }
 
@@ -535,18 +529,6 @@ class AudioManager {
     if (this.externalAudio) {
       this.externalAudio.pause();
     }
-    if (this.timerId) {
-      clearInterval(this.timerId);
-      this.timerId = null;
-    }
-    if (this.musicBus && this.ctx) {
-      const bus = this.musicBus;
-      this.musicBus = null;
-      try {
-        bus.gain.setValueAtTime(0, this.ctx.currentTime);
-        bus.disconnect();
-      } catch (e) { }
-    }
     this.updateUI(false);
   }
 
@@ -558,152 +540,6 @@ class AudioManager {
       this.btn.classList.remove('playing');
       this.label.textContent = "Muted 🔇";
     }
-  }
-
-  /**
-   * Play a clean, simple acoustic guitar instrumental of the
-   * "Janam Janam" (Dilwale) filmy version in B minor with no effects.
-   */
-  startJanamJanamTheme() {
-    this.initContext();
-    if (!this.ctx) return;
-
-    if (this.musicBus) {
-      try { this.musicBus.disconnect(); } catch (e) { }
-    }
-    this.musicBus = this.ctx.createGain();
-    this.musicBus.gain.value = CONFIG.music.volume ?? 0.6;
-    this.musicBus.connect(this.ctx.destination);
-
-    this.isPlaying = true;
-    this.updateUI(true);
-
-    const stepMs = 230;
-    const stepSec = stepMs / 1000;
-
-    // Complete "Janam Janam" filmy instrumental melody in B minor + single soft bass root per bar
-    const bars = [
-      { // 1. Bm: Janam janam janam (F# D D C# C# B)
-        bass: 123.47,
-        melody: { 0: [369.99, 1], 1: [587.33, 1.5], 2: [587.33, 1], 3: [554.37, 1], 4: [554.37, 1], 5: [493.88, 3] }
-      },
-      { // 2. Em: saath chalna yunhi (B A F# G A F# G)
-        bass: 82.41,
-        melody: { 0: [493.88, 1], 1: [440.00, 1], 2: [369.99, 1], 3: [392.00, 2], 5: [440.00, 1], 6: [369.99, 1], 7: [392.00, 2] }
-      },
-      { // 3. A: Kasam tumhe kasam (E C# C# B B A)
-        bass: 110.00,
-        melody: { 0: [329.63, 1], 1: [554.37, 1.5], 2: [554.37, 1], 3: [493.88, 1], 4: [493.88, 1], 5: [440.00, 3] }
-      },
-      { // 4. D: aake milna yahin (A G E F# G E F#)
-        bass: 146.83,
-        melody: { 0: [440.00, 1], 1: [392.00, 1], 2: [329.63, 1], 3: [369.99, 2], 5: [392.00, 1], 6: [329.63, 1], 7: [369.99, 2] }
-      },
-      { // 5. G: Ek jaan hai bhale (D B B A A G)
-        bass: 98.00,
-        melody: { 0: [293.66, 1], 1: [493.88, 1.5], 2: [493.88, 1], 3: [440.00, 1], 4: [440.00, 1], 5: [392.00, 3] }
-      },
-      { // 6. Em: do badan ho judaa (G F# E F# G E F#)
-        bass: 82.41,
-        melody: { 0: [392.00, 1], 1: [369.99, 1], 2: [329.63, 1], 3: [369.99, 2], 5: [392.00, 1], 6: [329.63, 1], 7: [369.99, 2.5] }
-      },
-      { // 7. F#: Meri hoke hamesha (A# B C# A# F# F# G#)
-        bass: 92.50,
-        melody: { 0: [466.16, 1], 1: [493.88, 1], 2: [554.37, 1.5], 4: [466.16, 1], 5: [369.99, 1], 6: [369.99, 1], 7: [415.30, 1] }
-      },
-      { // 8. F# -> Bm: hi rehna (A# B A# B)
-        bass: 123.47,
-        melody: { 0: [466.16, 1.5], 2: [493.88, 1.5], 4: [466.16, 1], 5: [493.88, 3.5] }
-      },
-      { // 9. Em: Kabhi na kehna (C# B C# D C# D E)
-        bass: 82.41,
-        melody: { 0: [554.37, 1], 1: [493.88, 1], 2: [554.37, 1], 3: [587.33, 2], 5: [554.37, 1], 6: [587.33, 1], 7: [659.25, 1] }
-      },
-      { // 10. F# -> Bm: alvida (D E F# D C# B)
-        bass: 92.50,
-        melody: { 0: [587.33, 1], 1: [659.25, 1], 2: [739.99, 3], 5: [587.33, 1], 6: [554.37, 1], 7: [493.88, 4] }
-      },
-      { // 11. Bm: Gentle sustain pause before repeating
-        bass: 123.47,
-        melody: {}
-      }
-    ];
-
-    let barIndex = 0;
-    let stepIndex = 0;
-
-    const playStep = () => {
-      if (!this.isPlaying || !this.ctx || !this.musicBus) return;
-
-      const bar = bars[barIndex];
-      const now = this.ctx.currentTime + 0.02;
-
-      // Single gentle guitar bass string on beat 1 of each bar
-      if (stepIndex === 0 && bar.bass) {
-        this.playGuitarNote(bar.bass, now, 1.7, 0.14);
-      }
-
-      // Clean acoustic guitar melody pluck
-      const melodyEvent = bar.melody[stepIndex];
-      if (melodyEvent) {
-        const [melFreq, beats] = melodyEvent;
-        this.playGuitarNote(melFreq, now, Math.max(0.75, beats * stepSec + 0.35), 0.24);
-      }
-
-      stepIndex++;
-      if (stepIndex >= 8) {
-        stepIndex = 0;
-        barIndex = (barIndex + 1) % bars.length;
-      }
-    };
-
-    if (this.timerId) clearInterval(this.timerId);
-    playStep();
-    this.timerId = setInterval(playStep, stepMs);
-  }
-
-  /**
-   * Play a clean, warm nylon-guitar plucked note with zero effects.
-   */
-  playGuitarNote(freq, startTime, duration = 1.1, peakGain = 0.22) {
-    if (!this.ctx || !this.musicBus) return;
-    try {
-      const osc1 = this.ctx.createOscillator();
-      const osc2 = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const gain = this.ctx.createGain();
-
-      // Fundamental + subtle 2nd harmonic for warm acoustic guitar body
-      osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(freq, startTime);
-
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(freq * 2, startTime);
-
-      const overtoneGain = this.ctx.createGain();
-      overtoneGain.gain.setValueAtTime(0.22, startTime);
-      overtoneGain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.28);
-
-      // Clean plucked string low-pass decay (no reverb, no vibrato)
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1900, startTime);
-      filter.frequency.exponentialRampToValueAtTime(360, startTime + Math.min(0.65, duration * 0.6));
-
-      gain.gain.setValueAtTime(0.0001, startTime);
-      gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-      osc1.connect(filter);
-      osc2.connect(overtoneGain);
-      overtoneGain.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.musicBus);
-
-      osc1.start(startTime);
-      osc2.start(startTime);
-      osc1.stop(startTime + duration + 0.03);
-      osc2.stop(startTime + duration + 0.03);
-    } catch (e) { }
   }
 
   playKeyClick() {
