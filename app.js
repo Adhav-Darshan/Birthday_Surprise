@@ -25,10 +25,10 @@ const CONFIG = {
     displayEnd: '00:00:00'
   },
 
-  // Bollywood "Janam Janam" theme background music settings
+  // Background music settings
   music: {
     // Local audio file (falls back to built-in Web Audio theme if file fails to load)
-    src: 'assets/janam-janam.mp3',
+    src: 'assets/background-music.mp3',
     volume: 0.7,
     crossfadeSeconds: 2.2,
     autoplay: true
